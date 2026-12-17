@@ -7,7 +7,7 @@ pub use entity::{
     CoverImage, Creator, Decorations, Entity, EntityPlayback, Identity, ParentEntity,
     VisualIdentity,
 };
-pub use event::{Event, PlaybackOptions, PlaybackState, Position, QueueEntry};
+pub use event::{Event, PlaybackOptions, PlaybackState, Position, QueueEntry, QueueSnapshot};
 
 #[derive(Debug, thiserror::Error)]
 pub enum ProtocolError {

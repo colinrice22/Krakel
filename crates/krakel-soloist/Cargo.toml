@@ -11,8 +11,13 @@ workspace = true
 [dependencies]
 futures-util.workspace = true
 krakel-model.workspace = true
+reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tokio-tungstenite.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

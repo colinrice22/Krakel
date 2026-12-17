@@ -9,12 +9,18 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+global-hotkey = "0.11"
+krakel-model.workspace = true
+playwire = "~2.1.0"
+serde_json.workspace = true
 thiserror.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3", default-features = false, features = [
     "windows-native",
 ] }
+tauri-winrt-notification = "0.8"
+tray-icon = { version = "~0.24.2", default-features = false }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 keyring = { version = "3", default-features = false, features = [

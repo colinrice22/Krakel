@@ -9,6 +9,7 @@ pub const SPOTIFY_SOLOIST_API_KEY: &str = "spotify-soloist-api-key";
 pub const SPOTIFY_CLIENT_ID: &str = "spotify-client-id";
 pub const SPOTIFY_REFRESH_TOKEN: &str = "spotify-refresh-token";
 pub const SPOTIFYSYNC_DEVICE_TOKEN: &str = "spotifysync-device-token";
+pub const DISCORD_CLIENT_ID: &str = "discord-client-id";
 
 #[derive(Debug, thiserror::Error)]
 pub enum SecretError {
@@ -68,6 +69,7 @@ mod tests {
             SPOTIFY_CLIENT_ID,
             SPOTIFY_REFRESH_TOKEN,
             SPOTIFYSYNC_DEVICE_TOKEN,
+            DISCORD_CLIENT_ID,
         ];
         for (i, left) in names.iter().enumerate() {
             for right in names.iter().skip(i + 1) {

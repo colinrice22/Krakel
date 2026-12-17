@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use krakel_model::RepeatMode;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -47,6 +49,12 @@ pub struct QueueEntry {
     pub item: Option<Entity>,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct QueueSnapshot {
+    pub previous: Vec<QueueEntry>,
+    pub upcoming: Vec<QueueEntry>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
     AuthState {
@@ -76,6 +84,7 @@ pub enum Event {
     },
     PositionSync {
         position: Position,
+        received_at: Instant,
     },
     QueueChanged {
         previous: Vec<QueueEntry>,
@@ -156,6 +165,7 @@ impl Event {
                     Some(position) => parse(position.clone())?,
                     None => Position::default(),
                 },
+                received_at: Instant::now(),
             },
             "queue_changed" => Event::QueueChanged {
                 previous: parse(value.get("previous").cloned().unwrap_or(json!([])))?,
@@ -240,13 +250,17 @@ mod tests {
     fn parses_granular_events() {
         let volume = Event::from_json(r#"{"type":"volume_changed","volume":42}"#).unwrap();
         assert_eq!(volume, Event::VolumeChanged { volume: 42 });
+        let start = Instant::now();
         let position = Event::from_json(
             r#"{"type":"position_sync","position":{"position_ms":45000,"timestamp_ms":1,"speed":0.0}}"#,
         )
         .unwrap();
-        assert!(
-            matches!(position, Event::PositionSync { position } if position.position_ms == 45000)
-        );
+        let end = Instant::now();
+        assert!(matches!(
+            &position,
+            Event::PositionSync { position, received_at }
+                if position.position_ms == 45000 && *received_at >= start && *received_at <= end
+        ));
         let result = Event::from_json(r#"{"type":"command_result","command":"pause"}"#).unwrap();
         assert_eq!(
             result,

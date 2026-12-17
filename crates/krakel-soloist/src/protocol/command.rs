@@ -21,6 +21,26 @@ pub enum SoloistCommand {
 }
 
 impl SoloistCommand {
+    pub fn wire_name(&self) -> &'static str {
+        match self {
+            Self::GetAuthState => "get_auth_state",
+            Self::GetState => "get_state",
+            Self::GetQueue { .. } => "get_queue",
+            Self::Play { .. } => "play",
+            Self::Pause => "pause",
+            Self::SkipNext => "skip_next",
+            Self::SkipPrev => "skip_prev",
+            Self::Seek { .. } => "seek",
+            Self::SetVolume { .. } => "set_volume",
+            Self::SetShuffle { .. } => "set_shuffle",
+            Self::SetRepeatContext { .. } => "set_repeat_context",
+            Self::SetRepeatTrack { .. } => "set_repeat_track",
+            Self::AddToQueue { .. } => "add_to_queue",
+            Self::Activate => "activate",
+            Self::Deactivate => "deactivate",
+        }
+    }
+
     pub fn to_json(&self) -> Value {
         match self {
             Self::GetAuthState => json!({"type": "command", "command": "get_auth_state"}),
@@ -129,5 +149,21 @@ mod tests {
     fn volume_is_capped() {
         let value = SoloistCommand::SetVolume { volume: 200 }.to_json();
         assert_eq!(value["volume"], 100);
+    }
+
+    #[test]
+    fn wire_names_match_json_commands() {
+        for command in [
+            SoloistCommand::Activate,
+            SoloistCommand::Deactivate,
+            SoloistCommand::Play { uri: None },
+            SoloistCommand::GetQueue { limit: Some(0) },
+            SoloistCommand::SetRepeatTrack { enabled: true },
+        ] {
+            assert_eq!(
+                command.to_json()["command"].as_str().unwrap(),
+                command.wire_name()
+            );
+        }
     }
 }
