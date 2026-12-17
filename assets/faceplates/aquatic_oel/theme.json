@@ -1,0 +1,34 @@
+{
+  "id": "aquatic_oel",
+  "name": "Frosted Aquatic OEL",
+  "era": "sunlit Pioneer OEL hardware",
+  "render": "9-slice PNG + 3-state sprites, zero runtime blur",
+  "palette": {
+    "shell": "#EAF6F7",
+    "shell_shadow": "#BFDDE2",
+    "shell_highlight": "#FFFFFF",
+    "caustic": "#9FE7F0",
+    "oel_bg": "#041A33",
+    "oel_fg": "#38D6FF",
+    "oel_dim": "#1B6E9A",
+    "button": "#D9E4E7",
+    "button_pressed": "#A8C4CA",
+    "active_ring": "#46E0F2",
+    "bay": "#0C3B4C"
+  },
+  "lcd": { "type": "dot-matrix-oel", "pixel_scale": 3, "idle_loop": "aquatic-dither" },
+  "controls": {
+    "transport": "frosted-silver-pill-dome-with-aqua-ring",
+    "volume": "tactile-rotary-dial-rail"
+  },
+  "assets": {
+    "frame_9slice": "frame_9slice.png",
+    "oel_bay": "oel_bay.png",
+    "button_normal": "button_pill_normal.png",
+    "button_hover": "button_pill_hover.png",
+    "button_pressed": "button_pill_pressed.png",
+    "volume_dial": "volume_dial.png",
+    "corner_screw": "corner_screw.png"
+  },
+  "status": "placeholder-manifest"
+}

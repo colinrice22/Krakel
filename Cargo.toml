@@ -1,0 +1,81 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/krakel-model",
+    "crates/krakel-webapi",
+    "crates/krakel-lyrics",
+    "crates/krakel-sync",
+    "crates/krakel-local-index",
+    "crates/krakel-soloist",
+    "crates/krakel-audio",
+    "crates/krakel-desk-bridge",
+    "crates/krakel-os",
+    "crates/krakel-daemon",
+    "crates/krakel-ui",
+    "crates/krakel-ios-usb",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+license = "MIT"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+
+[workspace.dependencies]
+anyhow = "1"
+futures-util = { version = "0.3", default-features = false, features = [
+    "sink",
+    "std",
+] }
+lofty = "0.22"
+notify = "8"
+reqwest = { version = "0.12", default-features = false, features = [
+    "json",
+    "native-tls",
+    "charset",
+] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11.3"
+sqlx = { version = "0.8", default-features = false, features = [
+    "runtime-tokio-rustls",
+    "sqlite",
+] }
+tempfile = "3"
+thiserror = "2"
+tokio = { version = "1", features = [
+    "macros",
+    "rt-multi-thread",
+    "sync",
+    "time",
+    "fs",
+    "net",
+    "process",
+    "io-util",
+    "io-std",
+] }
+tokio-tungstenite = "0.30"
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+wiremock = "0.6"
+
+[workspace.dependencies.krakel-model]
+path = "crates/krakel-model"
+[workspace.dependencies.krakel-webapi]
+path = "crates/krakel-webapi"
+[workspace.dependencies.krakel-soloist]
+path = "crates/krakel-soloist"
+[workspace.dependencies.krakel-os]
+path = "crates/krakel-os"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

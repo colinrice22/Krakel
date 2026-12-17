@@ -1,0 +1,34 @@
+{
+  "id": "olive_poly",
+  "name": "Scuffed Olive Polycarbonate",
+  "era": "early-2000s tactile hardware",
+  "render": "9-slice PNG + 3-state sprites, zero runtime blur",
+  "palette": {
+    "shell": "#6F7458",
+    "shell_shadow": "#4A4E3B",
+    "shell_highlight": "#8E9376",
+    "lcd_bg": "#1A261A",
+    "lcd_fg": "#B8D4B8",
+    "lcd_dim": "#6F8A6F",
+    "button": "#C9CCC2",
+    "button_pressed": "#8B8F86",
+    "bay": "#23261F",
+    "vinyl_crackle": "#D7D9C8"
+  },
+  "lcd": { "type": "monochrome-backlit", "pixel_scale": 2 },
+  "controls": {
+    "transport": "brushed-silver-concave-dome",
+    "volume": "recessed-vertical-fader",
+    "bevel": "jagged-1px-pressed-inversion"
+  },
+  "assets": {
+    "frame_9slice": "frame_9slice.png",
+    "lcd_bay": "lcd_bay.png",
+    "button_normal": "button_dome_normal.png",
+    "button_hover": "button_dome_hover.png",
+    "button_pressed": "button_dome_pressed.png",
+    "volume_fader": "volume_fader.png",
+    "screw_overlay": "screw_overlay.png"
+  },
+  "status": "placeholder-manifest"
+}

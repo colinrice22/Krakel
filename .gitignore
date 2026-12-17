@@ -1,0 +1,11 @@
+/target
+**/*.rs.bk
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.secret
+/tmp
+/.tmp
+/config.local.json
