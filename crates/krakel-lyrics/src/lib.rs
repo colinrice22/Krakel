@@ -1,9 +1,26 @@
-//! Pure lyrics types and LRC parsing (LRCLIB / NetEase sources in Milestone 2).
+//! Pure synced-lyrics engine for Krakel: LRCLIB -> NetEase with SQLite cache.
 //!
 //! Cache shape follows SpotifyDeskController `lyrics.ts`: synced lines carry a
 //! timestamp in ms, unsynced lines use `None`, and word timings are optional.
 
+mod cache;
+mod http;
+mod lrc;
+mod lrclib;
+mod lyricsfile;
+mod netease;
+mod scoring;
+mod service;
+
 use serde::{Deserialize, Serialize};
+
+pub use cache::{CacheError, LyricsCache, HIT_TTL_MS, MISS_TTL_MS};
+pub use lrc::{parse_lrc, parse_plain_lyrics};
+pub use lyricsfile::parse_lyricsfile;
+pub use scoring::{
+    artist_score, base_title, cache_key, duration_bucket, duration_score, norm, title_score,
+};
+pub use service::{LyricsQuery, LyricsService};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LyricWord {
@@ -18,6 +35,21 @@ pub struct LyricLine {
     pub text: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub words: Vec<LyricWord>,
+}
+
+impl LyricLine {
+    /// Active word at `position_ms`, if this line carries word timings.
+    pub fn word_at(&self, position_ms: u64) -> Option<&LyricWord> {
+        let mut active = None;
+        for word in &self.words {
+            if word.t <= position_ms {
+                active = Some(word);
+            } else {
+                break;
+            }
+        }
+        active
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -64,6 +96,17 @@ impl LyricsResult {
         }
         active
     }
+
+    /// Active synced line for tap-to-seek highlighting.
+    pub fn line_at(&self, position_ms: u64) -> Option<&LyricLine> {
+        self.active_line_index(position_ms)
+            .and_then(|index| self.lines.get(index))
+    }
+
+    /// Active word inside the active line for karaoke / tap-to-seek.
+    pub fn word_at(&self, position_ms: u64) -> Option<&LyricWord> {
+        self.line_at(position_ms)?.word_at(position_ms)
+    }
 }
 
 #[cfg(test)]
@@ -103,6 +146,8 @@ mod tests {
         assert_eq!(result.active_line_index(1_000), Some(0));
         assert_eq!(result.active_line_index(4_999), Some(0));
         assert_eq!(result.active_line_index(9_000), Some(1));
+        assert_eq!(result.line_at(1_500).map(|l| l.text.as_str()), Some("one"));
+        assert_eq!(result.line_at(500), None);
     }
 
     #[test]
@@ -119,5 +164,44 @@ mod tests {
             }],
         };
         assert_eq!(result.active_line_index(2_000), None);
+        assert_eq!(result.line_at(2_000), None);
+        assert_eq!(result.word_at(2_000), None);
+    }
+
+    #[test]
+    fn word_at_tracks_active_word() {
+        let result = LyricsResult {
+            found: true,
+            source: Some("lrclib".into()),
+            synced: true,
+            instrumental: false,
+            lines: vec![LyricLine {
+                t: Some(1_000),
+                text: "Hello world".into(),
+                words: vec![
+                    LyricWord {
+                        t: 1_000,
+                        text: "Hello".into(),
+                    },
+                    LyricWord {
+                        t: 1_400,
+                        text: "world".into(),
+                    },
+                ],
+            }],
+        };
+        assert_eq!(result.word_at(900), None);
+        assert_eq!(
+            result.word_at(1_000).map(|w| w.text.as_str()),
+            Some("Hello")
+        );
+        assert_eq!(
+            result.word_at(1_399).map(|w| w.text.as_str()),
+            Some("Hello")
+        );
+        assert_eq!(
+            result.word_at(1_400).map(|w| w.text.as_str()),
+            Some("world")
+        );
     }
 }

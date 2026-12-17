@@ -65,17 +65,25 @@ pub struct SearchAlbumsPage {
     pub total: Option<u32>,
 }
 
+fn null_as_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de> + Default,
+{
+    Ok(Option::<T>::deserialize(deserializer)?.unwrap_or_default())
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct SearchResponse {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub best_match: Option<SearchBestMatch>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub tracks: SearchTracksPage,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub playlists: SearchPlaylistsPage,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub artists: SearchArtistsPage,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub albums: SearchAlbumsPage,
 }
 

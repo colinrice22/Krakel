@@ -5,6 +5,22 @@
 
 use serde::{Deserialize, Serialize};
 
+pub mod client;
+pub mod poller;
+pub mod types;
+
+pub use client::{
+    KrakelSyncClient, SyncApiError, API_V1_PREFIX, JOBS_PATH, SEARCH_PATH, TRACKS_PATH,
+};
+pub use poller::{
+    JobPoller, PollUpdate, PollerError, PollerState, FAST_POLL_INTERVAL, FAST_POLL_WINDOW,
+    MAX_POLL_DURATION, SLOW_POLL_INTERVAL,
+};
+pub use types::{
+    FinalizedTrack, JobAccepted, JobRequest, JobStatus, SearchCandidate, SearchMode, SyncJob,
+    SyncService,
+};
+
 pub const DEFAULT_SYNC_BASE_URL: &str = "http://127.0.0.1:8788";
 pub const SYNC_MANIFEST_PATH: &str = "/sync/manifest";
 pub const SYNC_FILE_PREFIX: &str = "/sync/file";

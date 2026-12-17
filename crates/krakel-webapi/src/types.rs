@@ -5,7 +5,7 @@ use krakel_model::{AudioSource, Track};
 
 pub use crate::search::SearchResponse;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SpotifyProfile {
     pub id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -18,15 +18,57 @@ pub struct SpotifyProfile {
     pub country: Option<String>,
 }
 
+#[derive(Deserialize)]
+struct SpotifyProfileWire {
+    #[serde(default)]
+    id: Option<String>,
+    #[serde(default)]
+    account_id: Option<String>,
+    #[serde(default)]
+    display_name: Option<String>,
+    #[serde(default)]
+    email: Option<String>,
+    #[serde(default)]
+    product: Option<String>,
+    #[serde(default)]
+    country: Option<String>,
+}
+
+impl<'de> Deserialize<'de> for SpotifyProfile {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let wire = SpotifyProfileWire::deserialize(deserializer)?;
+        Ok(Self {
+            id: wire.account_id.or(wire.id).unwrap_or_default(),
+            display_name: wire.display_name,
+            email: wire.email,
+            product: wire.product,
+            country: wire.country,
+        })
+    }
+}
+
 impl SpotifyProfile {
     pub fn collection_uri(&self) -> String {
         format!("spotify:user:{}:collection", self.id)
     }
 }
 
+fn deserialize_items_skipping_nulls<'de, D, T>(deserializer: D) -> Result<Vec<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    let items: Vec<Option<T>> = Vec::deserialize(deserializer)?;
+    Ok(items.into_iter().flatten().collect())
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(bound(deserialize = "T: Deserialize<'de>"))]
 pub struct Paged<T> {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_items_skipping_nulls")]
     pub items: Vec<T>,
     #[serde(default)]
     pub total: u32,
@@ -36,6 +78,8 @@ pub struct Paged<T> {
     pub offset: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub next: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub snapshot_id: Option<String>,
 }
 
 impl<T> Default for Paged<T> {
@@ -46,6 +90,7 @@ impl<T> Default for Paged<T> {
             limit: 0,
             offset: 0,
             next: None,
+            snapshot_id: None,
         }
     }
 }
@@ -89,6 +134,16 @@ pub struct SimplifiedAlbum {
     pub images: Vec<SpotifyImage>,
     #[serde(default)]
     pub artists: Vec<SimplifiedArtist>,
+    #[serde(default)]
+    pub album_group: Option<String>,
+    #[serde(default)]
+    pub label: Option<String>,
+    #[serde(default)]
+    pub album_type: Option<String>,
+    #[serde(default)]
+    pub release_date: Option<String>,
+    #[serde(default)]
+    pub total_tracks: Option<u32>,
 }
 
 impl SimplifiedAlbum {
@@ -189,6 +244,10 @@ pub struct PlaylistSummary {
     pub items: Option<PlaylistItemsRef>,
     #[serde(default)]
     pub tracks: Option<PlaylistItemsRef>,
+    #[serde(default)]
+    pub snapshot_id: Option<String>,
+    #[serde(default)]
+    pub public: Option<bool>,
 }
 
 impl PlaylistSummary {
@@ -258,62 +317,27 @@ pub struct PlayHistoryItem {
     pub played_at: String,
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn profile_builds_collection_uri() {
-        let profile = SpotifyProfile {
-            id: "colin".into(),
-            display_name: Some("Colin".into()),
-            email: None,
-            product: Some("premium".into()),
-            country: Some("US".into()),
-        };
-        assert_eq!(profile.collection_uri(), "spotify:user:colin:collection");
-    }
-
-    #[test]
-    fn spotify_track_converts_to_model_track() {
-        let raw = serde_json::json!({
-            "id": "abc",
-            "name": "Wockhardt",
-            "duration_ms": 201000,
-            "explicit": true,
-            "artists": [{"id":"a1","name":"JACE!","uri":"spotify:artist:a1"}],
-            "album": {"name":"Singles","uri":"spotify:album:al1","images":[{"url":"https://img/1.jpg"}]}
-        });
-        let spotify: SpotifyTrack = serde_json::from_value(raw).unwrap();
-        let track = spotify.to_track().unwrap();
-        assert_eq!(track.uri, "spotify:track:abc");
-        assert_eq!(track.artist_line(), "JACE!");
-        assert_eq!(track.album.as_deref(), Some("Singles"));
-        assert_eq!(track.cover_url.as_deref(), Some("https://img/1.jpg"));
-        assert!(track.is_explicit);
-        assert_eq!(track.duration_ms, 201000);
-    }
-
-    #[test]
-    fn library_item_accepts_track_and_item_wrappers() {
-        let legacy: LibraryItem = serde_json::from_str(
-            r#"{"added_at":"2026-01-01T00:00:00Z","track":{"id":"t1","name":"A"}}"#,
-        )
-        .unwrap();
-        assert_eq!(legacy.uri().as_deref(), Some("spotify:track:t1"));
-        let newer: LibraryItem = serde_json::from_str(
-            r#"{"added_at":"2026-01-01T00:00:00Z","item":{"id":"t2","name":"B"}}"#,
-        )
-        .unwrap();
-        assert_eq!(newer.uri().as_deref(), Some("spotify:track:t2"));
-    }
-
-    #[test]
-    fn playlist_item_uses_track_or_item() {
-        let entry: PlaylistItem = serde_json::from_str(
-            r#"{"added_at":"2026-01-01T00:00:00Z","item":{"id":"p1","name":"C"}}"#,
-        )
-        .unwrap();
-        assert_eq!(entry.best_track().unwrap().name, "C");
-    }
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SavedAlbum {
+    #[serde(default)]
+    pub added_at: Option<String>,
+    #[serde(default)]
+    pub album: SimplifiedAlbum,
 }
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FollowingPage {
+    #[serde(default)]
+    pub artists: Paged<SimplifiedArtist>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ArtistPage {
+    #[serde(default)]
+    pub albums: Vec<SimplifiedAlbum>,
+    #[serde(default)]
+    pub top_tracks: Vec<SpotifyTrack>,
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,12 +1,16 @@
 use serde::{Deserialize, Serialize};
 use url::Url;
 
+pub use crate::error::WebApiError as AuthError;
+use crate::error::WebApiError;
+
 pub const AUTHORIZE_URL: &str = "https://accounts.spotify.com/authorize";
 pub const TOKEN_URL: &str = "https://accounts.spotify.com/api/token";
 pub const DEFAULT_REDIRECT_URI: &str = "http://127.0.0.1:43821/callback";
 pub const SCOPES: &str = "user-read-private user-read-email user-library-read \
-user-read-recently-played playlist-read-private playlist-read-collaborative \
-playlist-modify-private playlist-modify-public";
+user-library-modify user-read-recently-played playlist-read-private \
+playlist-read-collaborative playlist-modify-private playlist-modify-public \
+user-follow-read";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TokenResponse {
@@ -19,18 +23,6 @@ pub struct TokenResponse {
     pub refresh_token: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scope: Option<String>,
-}
-
-#[derive(Debug, thiserror::Error)]
-pub enum AuthError {
-    #[error("invalid Spotify authorize URL")]
-    InvalidUrl,
-    #[error("HTTP request failed: {0}")]
-    Request(#[from] reqwest::Error),
-    #[error("Spotify token endpoint returned {status}: {body}")]
-    Status { status: u16, body: String },
-    #[error("invalid token JSON: {0}")]
-    Decode(#[from] serde_json::Error),
 }
 
 pub fn build_authorize_url(
@@ -55,21 +47,21 @@ pub fn build_authorize_url(
     url.to_string()
 }
 
-async fn post_token(
+async fn post_token_at(
     http: &reqwest::Client,
+    token_url: &str,
     form: &[(&str, &str)],
-) -> Result<TokenResponse, AuthError> {
-    let response = http.post(TOKEN_URL).form(form).send().await?;
+) -> Result<TokenResponse, WebApiError> {
+    let response = http.post(token_url).form(form).send().await?;
     let status = response.status();
     let text = response.text().await?;
     if !status.is_success() {
-        let body: String = text.chars().take(400).collect();
-        return Err(AuthError::Status {
-            status: status.as_u16(),
-            body,
-        });
+        return Err(WebApiError::from_body(status.as_u16(), token_url, &text));
     }
-    Ok(serde_json::from_str(&text)?)
+    serde_json::from_str(&text).map_err(|source| WebApiError::Decode {
+        path: token_url.to_string(),
+        source,
+    })
 }
 
 pub async fn exchange_code(
@@ -78,9 +70,10 @@ pub async fn exchange_code(
     code: &str,
     redirect_uri: &str,
     code_verifier: &str,
-) -> Result<TokenResponse, AuthError> {
-    post_token(
+) -> Result<TokenResponse, WebApiError> {
+    post_token_at(
         http,
+        TOKEN_URL,
         &[
             ("grant_type", "authorization_code"),
             ("code", code),
@@ -96,9 +89,20 @@ pub async fn refresh_access_token(
     http: &reqwest::Client,
     client_id: &str,
     refresh_token: &str,
-) -> Result<TokenResponse, AuthError> {
-    post_token(
+) -> Result<TokenResponse, WebApiError> {
+    refresh_access_token_at(http, TOKEN_URL, client_id, refresh_token).await
+}
+
+/// Refresh against an explicit token URL (used by offline wiremock tests).
+pub async fn refresh_access_token_at(
+    http: &reqwest::Client,
+    token_url: &str,
+    client_id: &str,
+    refresh_token: &str,
+) -> Result<TokenResponse, WebApiError> {
+    post_token_at(
         http,
+        token_url,
         &[
             ("grant_type", "refresh_token"),
             ("refresh_token", refresh_token),
@@ -106,6 +110,37 @@ pub async fn refresh_access_token(
         ],
     )
     .await
+}
+
+/// Refresh and invoke `on_reauth` to clear stored tokens on `invalid_grant`.
+pub async fn refresh_access_token_with_callback<F>(
+    http: &reqwest::Client,
+    client_id: &str,
+    refresh_token: &str,
+    on_reauth: F,
+) -> Result<TokenResponse, WebApiError>
+where
+    F: FnOnce(),
+{
+    refresh_access_token_at_with_callback(http, TOKEN_URL, client_id, refresh_token, on_reauth)
+        .await
+}
+
+pub async fn refresh_access_token_at_with_callback<F>(
+    http: &reqwest::Client,
+    token_url: &str,
+    client_id: &str,
+    refresh_token: &str,
+    on_reauth: F,
+) -> Result<TokenResponse, WebApiError>
+where
+    F: FnOnce(),
+{
+    let result = refresh_access_token_at(http, token_url, client_id, refresh_token).await;
+    if matches!(result, Err(WebApiError::ReauthRequired)) {
+        on_reauth();
+    }
+    result
 }
 
 #[cfg(test)]
@@ -151,10 +186,12 @@ mod tests {
     fn scopes_cover_library_playlists_and_recent() {
         for scope in [
             "user-library-read",
+            "user-library-modify",
             "user-read-recently-played",
             "playlist-read-private",
             "playlist-modify-private",
             "playlist-modify-public",
+            "user-follow-read",
         ] {
             assert!(SCOPES.split_whitespace().any(|item| item == scope));
         }
